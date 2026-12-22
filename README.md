@@ -2,11 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org/)
-[![Agora Agents](https://img.shields.io/badge/agora--agents-2.8.1-099DFD)](https://www.npmjs.com/package/agora-agents/v/2.8.1)
+[![Agora Agents](https://img.shields.io/badge/agora--agents-3.0.0-099DFD)](https://www.npmjs.com/package/agora-agents/v/3.0.0)
 
-Build a browser-based voice agent with OpenAI GPT Live and the Agora Conversational AI Engine. This sample uses Next.js for both the web client and server routes. It includes microphone audio, agent playback, live transcripts, state updates, and latency metrics.
+Build a browser-based voice agent with OpenAI GPT Live and the Agora Conversational AI Engine. This sample uses Next.js for both the web client and server routes. It includes microphone audio, agent playback, live transcripts and state updates.
 
-The sample uses the published `agora-agents` 2.8.1 package and configures GPT Live as one end-to-end multimodal stage.
+The sample uses the published `agora-agents` 3.0.0 package on the v3 API (`https://agents.api.agora.io`) and configures GPT Live as one end-to-end multimodal stage. GPT Live owns turn detection.
 
 ## Prerequisites
 
@@ -70,7 +70,7 @@ Example conversation history:
 AGENT_PRIOR_MESSAGES='[{"role":"user","content":"I am planning a trip to Kyoto."},{"role":"assistant","content":"How many days will you be staying?"}]'
 ```
 
-The invite route sends instructions through `mllm.params.prompt` and sends conversation history through `mllm.messages`. It validates history before starting the agent.
+The invite route sends instructions as `agent.instructions` and conversation history as `agent.messages`. It validates history before starting the agent.
 
 See the [GPT Live recipe card](./docs/ai/RECIPE.md) for the SDK configuration and the fields used by this sample.
 
@@ -79,7 +79,7 @@ See the [GPT Live recipe card](./docs/ai/RECIPE.md) for the SDK configuration an
 1. The browser requests an RTC+RTM token from `/api/generate-agora-token`.
 2. The browser joins the Agora channel and publishes microphone audio.
 3. `/api/invite-agent` creates and starts an `OpenAIGPTLive` session for the same channel.
-4. Agora carries audio between the browser and GPT Live. RTM carries transcripts, state changes, metrics, and errors.
+4. Agora carries audio between the browser and GPT Live. RTM carries transcripts and state changes. v3 sessions do not send agent metrics or error events over RTM.
 5. `/api/stop-conversation` stops the retained session when the call ends.
 
 The server keeps active sessions in process memory. Use shared storage or request affinity before running more than one server instance.
@@ -93,6 +93,7 @@ The server keeps active sessions in process memory. Use shared storage or reques
 | `app/api/stop-conversation/route.ts` | Agent session stop |
 | `components/` | Pre-call and active conversation UI |
 | `lib/ada.ts` | Default greeting and instructions |
+| `lib/rtc-agent.ts` | Agora client and GPT Live agent builder |
 | `docs/ai/RECIPE.md` | Copyable GPT Live SDK recipe |
 
 ## Verify changes
