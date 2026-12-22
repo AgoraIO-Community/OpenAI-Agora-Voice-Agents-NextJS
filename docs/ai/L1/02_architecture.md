@@ -5,9 +5,9 @@
 ## High-Level Shape
 
 - Next.js App Router frontend and API routes in one deployable app.
-- Browser joins Agora RTC channel and uses RTM for transcript/state/metrics/errors.
+- Browser joins Agora RTC channel and uses RTM for transcript/state. v3 sessions do not send agent metrics or error events over RTM.
 - Server-side routes mint token and call Agora Agent Server SDK.
-- Agent executes OpenAI GPT Live as one end-to-end MLLM stage; the standard client detects it as preview and routes start through Agora's preview gateway.
+- Agent executes OpenAI GPT Live as one end-to-end MLLM stage, started as an ephemeral v3 session on `https://agents.api.agora.io`.
 
 ## Component Graph
 
@@ -40,7 +40,7 @@ Agora Cloud
 ## End Sequence
 
 1. UI calls `/api/stop-conversation` with `agent_id` if present.
-2. The route removes the retained `AgentSession` and calls `session.stop()`; an absent ID is an idempotent success.
+2. The route calls `client.sessions.stop({ agentSessionId })` with that ID; a 404 or 409 (already stopped) is idempotent success.
 3. UI logs out RTM client.
 4. RTC hook ownership handles leave/unpublish cleanup.
 5. Component state resets to pre-call shell.

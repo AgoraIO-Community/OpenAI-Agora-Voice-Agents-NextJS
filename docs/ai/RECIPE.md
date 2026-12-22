@@ -1,14 +1,15 @@
 # Build an OpenAI GPT Live voice agent with Next.js
 
-Use Agora's TypeScript SDK to run an OpenAI GPT Live voice agent from Next.js server routes. GPT Live handles speech input, reasoning, and speech output as one MLLM stage. The browser publishes microphone audio and displays transcripts, agent state, and latency metrics.
+Use Agora's TypeScript SDK to run an OpenAI GPT Live voice agent from Next.js server routes. GPT Live handles speech input, reasoning, and speech output as one MLLM stage. The browser publishes microphone audio and displays transcripts and agent state.
 
 | Item | Value |
 | --- | --- |
-| SDK | `agora-agents@2.8.1` |
+| SDK | `agora-agents@3.0.0` |
 | Provider | `openai_gpt_live` |
 | Model | `gpt-live-1` |
 | Voice | `cedar` |
 | Runtime | Next.js and TypeScript |
+| API | v3 ephemeral sessions on `https://agents.api.agora.io` |
 | Data channel | RTM |
 
 ## Prerequisites
@@ -57,35 +58,30 @@ Open [http://localhost:3000](http://localhost:3000), allow microphone access, an
 The server route creates the MLLM and starts a session with the browser's channel and UID:
 
 ```typescript
-import { AgoraClient, Agent, Area, ExpiresIn, OpenAIGPTLive } from 'agora-agents';
+import { AgoraClient, Agent, OpenAIGPTLive } from 'agora-agents';
 
 async function startAgent(channel: string, agentUid: string, userUid: string) {
+  // The v3 SDK uses the global host, https://agents.api.agora.io, by default.
   const client = new AgoraClient({
-    area: Area.US,
     appId: process.env.NEXT_PUBLIC_AGORA_APP_ID!,
     appCertificate: process.env.NEXT_AGORA_APP_CERTIFICATE!,
   });
 
+  // Instructions, greeting, and prior turns belong to the agent.
+  // GPT Live owns turn detection, so the agent sets no turnDetection.
   const agent = new Agent({
     client,
-    advancedFeatures: { enable_rtm: true, enable_tools: false },
-    parameters: {
-      audio_scenario: 'chorus',
-      data_channel: 'rtm',
-      enable_error_message: true,
-      enable_metrics: true,
-    },
+    instructions: 'You are a concise and helpful voice assistant.',
+    greeting: 'Hello! How can I help?',
+    messages: [
+      { role: 'user', content: 'My name is Arlene.' },
+      { role: 'assistant', content: 'Nice to meet you, Arlene.' },
+    ],
   }).withMllm(
     new OpenAIGPTLive({
       apiKey: process.env.NEXT_OPENAI_API_KEY!,
       model: 'gpt-live-1',
       voice: 'cedar',
-      prompt: 'You are a concise and helpful voice assistant.',
-      greeting: 'Hello! How can I help?',
-      messages: [
-        { role: 'user', content: 'My name is Arlene.' },
-        { role: 'assistant', content: 'Nice to meet you, Arlene.' },
-      ],
     }),
   );
 
@@ -94,7 +90,8 @@ async function startAgent(channel: string, agentUid: string, userUid: string) {
     agentUid,
     remoteUids: [userUid],
     idleTimeout: 30,
-    expiresIn: ExpiresIn.hours(1),
+    maxDuration: 3600,
+    audioScenario: 'chorus',
   });
   const agentId = await session.start();
   return { agentId, session };
@@ -107,22 +104,23 @@ The complete sample generates an RTC+RTM token before starting the agent. The br
 
 | TypeScript option | Request field | Purpose |
 | --- | --- | --- |
-| `prompt` | `mllm.params.prompt` | Persistent system instructions |
-| `greeting` | `mllm.greeting_message` | Requested opening line |
-| `messages` | `mllm.messages` | Prior user and assistant turns |
-| `voice` | `mllm.params.voice` | Output voice |
+| `instructions` | `agent.instructions` | Persistent system instructions |
+| `greeting` | `agent.greeting.text` | Requested opening line |
+| `messages` | `agent.messages` | Prior user and assistant turns |
+| `voice` | `agent.pipeline.mllm.params.voice` | Output voice |
+| `apiKey` | `agent.pipeline.mllm.credential` | BYOK OpenAI key |
 
-Use `prompt` for system behavior and `messages` to continue an earlier conversation. Keep the App Certificate, OpenAI key, and conversation history in server code.
+Use `instructions` for system behavior and `messages` to continue an earlier conversation. Keep the App Certificate, OpenAI key, and conversation history in server code.
 
 ## Stop the agent
 
-Retain the session returned by `startAgent` and stop it when the call ends:
+Stop the session with its ID. The ID is enough, so any server instance can stop it:
 
 ```typescript
-await session.stop();
+await client.sessions.stop({ agentSessionId: agentId });
 ```
 
-For a multi-instance deployment, store lifecycle ownership in shared state or route start and stop requests to the same instance.
+The sample's stop route treats a session that is already stopped (404 or 409) as success.
 
 ## Verify the project
 
